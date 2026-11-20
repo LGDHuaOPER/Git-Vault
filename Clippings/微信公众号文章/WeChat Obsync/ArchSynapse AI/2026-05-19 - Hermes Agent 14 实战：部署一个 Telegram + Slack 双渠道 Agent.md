@@ -141,7 +141,7 @@ SLACK_APP_TOKEN=<SLACK_APP_TOKEN>
 SLACK_ALLOWED_USERS=U01ABC2DEF3
 ```
 
-设了  `TELEGRAM_BOT_TOKEN` ，Gateway 就会自动启用 Telegram 适配器——不需要额外的  `enabled: true` 。Slack 同理。
+设了 `TELEGRAM_BOT_TOKEN` ，Gateway 就会自动启用 Telegram 适配器——不需要额外的  `enabled: true` 。Slack 同理，要配置 `SLACK_BOT_TOKEN` 和 `SLACK_APP_TOKEN`。
 
 **授权控制**： `_is_user_authorized()`  的真实顺序，比“allow-all 在前、allowlist 在后”这种概念图更细一些：
 
