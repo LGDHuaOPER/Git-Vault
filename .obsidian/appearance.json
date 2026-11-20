@@ -1,5 +1,6 @@
 {
   "baseFontSize": 13,
   "cssTheme": "Obsidian Nord",
-  "accentColor": "#87ceeb"
+  "accentColor": "#87ceeb",
+  "showRibbon": true
 }

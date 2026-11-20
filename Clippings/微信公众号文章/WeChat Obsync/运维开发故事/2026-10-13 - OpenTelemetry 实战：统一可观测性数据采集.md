@@ -27,7 +27,7 @@ parse_status: "ok"
 
 OpenTelemetry（OTel）要解决的，就是把**采集这一层标准化**：一套 API/SDK，一种传输协议（OTLP），一个 Collector 处理管线，把三支柱的数据汇到任意后端。
 
-**本文的立场**：OTel 不是要取代 Prometheus、Loki、Tempo，而是统一它们的**采集前端**。后端你该用啥用啥，但前面的 SDK 和管线，只维护一套。
+> **本文的立场**：OTel 不是要取代 Prometheus、Loki、Tempo，而是统一它们的**采集前端**。后端你该用啥用啥，但前面的 SDK 和管线，只维护一套。
 
 ## 二、OTel 是什么：三件套 + 一个协议
 
@@ -40,11 +40,14 @@ OpenTelemetry 由 CNCF 托管，已经毕业（Graduated），是云原生可观
 | ** Collector ** | 可插拔的采集/处理/导出管线，OTel 的心脏 |
 | ** OTLP ** | OpenTelemetry Protocol，统一的传输协议（gRPC + HTTP） |
 
-记住一句话：**OTel 的标准化发生在&quot;生成&quot;和&quot;传输&quot;这两段，不在&quot;存储&quot;和&quot;展示&quot;那两段。** 所以它的定位是"与后端无关的前置层"。
+> 记住一句话：**OTel 的标准化发生在「生成」和「传输」这两段，不在「存储」和「展示」那两段。** 所以它的定位是"与后端无关的前置层"。
 
 ```
-应用（埋点） ──OTLP──▶ Collector（接收/处理/导出）──▶ Tempo / Prometheus / Loki
-   SDK/自动注入                  receivers→processors→exporters        任意后端
+应用（埋点 / SDK / 自动注入）
+   ──OTLP──▶ Collector（receivers → processors → exporters）
+                 ├──▶ Tempo（Traces）
+                 ├──▶ Prometheus（Metrics）
+                 └──▶ Loki（Logs）
 ```
 
 ## 三、架构：Instrumentation → OTLP → Collector → 后端
@@ -61,7 +64,7 @@ OTel Operator 通过 Kubernetes 的 Mutating Webhook，在 Pod 创建时自动�
 
 在代码里引入 OTel SDK，手动埋关键路径（自定义 span、业务属性）。
 
-绝大多数团队，90% 的覆盖度用方式一就能拿下，剩下 10% 的关键业务埋点用方式二补充。
+> 绝大多数团队，90% 的覆盖度用方式一就能拿下，剩下 10% 的关键业务埋点用方式二补充。
 
 ### 3.2 传输协议（OTLP）
 
@@ -70,7 +73,7 @@ OTel Operator 通过 Kubernetes 的 Mutating Webhook，在 Pod 创建时自动�
 - 4317 ：gRPC（默认、性能好）
 - 4318 ：HTTP/Protobuf（防火墙不友好 gRPC 时的备选）
 
-OTLP 同时承载 traces、metrics、logs 三种信号，这是"统一"的物理基础。
+> OTLP 同时承载 traces、metrics、logs 三种信号，这是"统一"的物理基础。
 
 ### 3.3 Collector 部署：Agent + Gateway 两件套
 
@@ -78,9 +81,9 @@ OTLP 同时承载 traces、metrics、logs 三种信号，这是"统一"的物理
 ┌─────────────┐   ┌─────────────┐   ┌──────────────┐
 │ Pod (Node)  │   │  Agent      │   │  Gateway     │   ┌────────┐
 │ app + SDK   │──▶│ Collector   │──▶│ Collector    │──▶│ Tempo  │
-│             │   │ (DaemonSet)│   │ (Deployment) │──▶│ Prom   │
+│             │   │ (DaemonSet) │   │ (Deployment) │──▶│ Prom   │
 └─────────────┘   └─────────────┘   └──────────────┘──▶│ Loki   │
-                                                     └────────┘
+                                                       └────────┘
 ```
 
 | 模式 | 部署位置 | 职责 |
@@ -88,7 +91,7 @@ OTLP 同时承载 traces、metrics、logs 三种信号，这是"统一"的物理
 | ** Agent ** | 每个节点 DaemonSet | 就近接收、做资源属性补充、批处理，转发给 Gateway |
 | ** Gateway ** | 中心 Deployment | 汇聚、采样决策、导出到后端、统一鉴权 |
 
-**为什么分两层？** Agent 兜底本地采集（即使 Gateway 挂了，Agent 还能缓存一批），Gateway 做集中的采样和路由。单体小规模也可以只部署 Gateway，Agent 不是必须。
+> **为什么分两层？** Agent 兜底本地采集（即使 Gateway 挂了，Agent 还能缓存一批），Gateway 做集中的采样和路由。单体小规模也可以只部署 Gateway，Agent 不是必须。
 
 ## 四、零代码接入：OTel Operator 自动注入
 
@@ -97,13 +100,13 @@ OTLP 同时承载 traces、metrics、logs 三种信号，这是"统一"的物理
 **第一步：部署 OTel Operator**
 
 ```bash
-bashkubectl apply -f https://github.com/open-telemetry/opentelemetry-operator/releases/latest/download/opentelemetry-operator.yaml
+kubectl apply -f https://github.com/open-telemetry/opentelemetry-operator/releases/latest/download/opentelemetry-operator.yaml
 ```
 
 **第二步：定义 Instrumentation（全局采集配置，写一次）**
 
 ```yaml
-yamlapiVersion: opentelemetry.io/v1alpha1
+apiVersion: opentelemetry.io/v1alpha1
 kind: Instrumentation
 metadata:
   name: otel-java-instrumentation
@@ -126,7 +129,7 @@ spec:
 **第三步：业务 Deployment 加一个注解，自动注入**
 
 ```yaml
-yamlapiVersion: apps/v1
+apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: payment-api
@@ -161,7 +164,7 @@ Pod 创建时，Operator 的 Webhook 自动：
 **没有 Operator 时的纯环境变量注入**（裸机 / 非 K8s）：
 
 ```bash
-bash# Java：挂一个 javaagent
+# Java：挂一个 javaagent
 java -javaagent:/opt/opentelemetry-javaagent.jar \
   -Dotel.service.name=payment-api \
   -Dotel.exporter.otlp.endpoint=http://otel-gateway:4317 \
@@ -186,7 +189,7 @@ NODE_OPTIONS="--require @opentelemetry/auto-instrumentations-node/register" \
 Collector 的配置是 OTel 的核心。一个生产可用的 Gateway 配置骨架：
 
 ```yaml
-yaml# otel-collector-config.yaml
+# otel-collector-config.yaml
 receivers:
   otlp:
     protocols:
@@ -290,9 +293,9 @@ service:
 
 **配置顺序的关键纪律**：
 
--  `memory_limiter`  必须 在 processors 列表最前面——它要尽早拦截内存压力
--  `batch`  放最后（导出前最后一道），把处理后的数据攒批发出
--  `tail_sampling`  只在 traces pipeline 用，且要在 batch 之前（先采样再批处理）
+- `memory_limiter`  必须 在 processors 列表最前面——它要尽早拦截内存压力
+- `batch`  放最后（导出前最后一道），把处理后的数据攒批发出
+- `tail_sampling`  只在 traces pipeline 用，且要在 batch 之前（先采样再批处理）
 - metrics 不用 tail_sampling（采样会破坏指标聚合，metrics 用 recorder 端采样或 head sampling）
 
 ## 六、采样策略：成本控制的核心
@@ -342,7 +345,7 @@ OTel 也能统一采日志（第 11 篇讲的 Loki 日志，前面的采集端�
 **用 filelog receiver 扫容器日志**：
 
 ```yaml
-yamlreceivers:
+receivers:
   filelog:
     include: [/var/log/pods/*/*/*.log]
     start_at: beginning
@@ -375,13 +378,13 @@ service:
 
 **现象**：流量高峰时 Collector 内存暴涨被 K8s 杀掉，整个采集管线断流，比没监控还糟。
 
-**解法**： `memory<em>limiter`  必须第一个处理器，且 limitmib 要根据 Pod 内存 limit 留 20% 余量。这是 OTel 部署的头号稳定性开关。
+**解法**： `memory_limiter`  必须第一个处理器，且 limitmib 要根据 Pod 内存 limit 留 20% 余量。这是 OTel 部署的头号稳定性开关。
 
 ### 坑二：不用 batch，后端被小包淹没
 
 **现象**：每个 span 单独导出，Tempo/Prometheus 连接数被打满，处理延迟飙升。
 
-**解法**：batch processor 必配， `send<em>batch</em>size`  1024、 `timeout`  5s。攒批后导出，后端压力降一个数量级。
+**解法**：batch processor 必配， `send_batch_size`  1024、 `timeout`  5s。攒批后导出，后端压力降一个数量级。
 
 ### 坑三：100% 采样，成本爆炸
 
