@@ -1,5 +1,6 @@
 {
   "baseFontSize": 13,
   "cssTheme": "Blue Topaz",
-  "accentColor": "#87ceeb"
+  "accentColor": "#87ceeb",
+  "showRibbon": true
 }

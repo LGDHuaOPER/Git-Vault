@@ -2,9 +2,6 @@
   "showActiveTabs": false,
   "autoUncollapseGroup": false,
   "hideSidebars": true,
-  "sidebarTabTypes": [
-    "markdown"
-  ],
   "sidebarExcludeSelf": true,
   "trimTabNames": false,
   "showMoreButtons": false,
@@ -32,11 +29,12 @@
   "showMissionControlToggle": true,
   "backgroundMode": false,
   "scrollableTabs": true,
+  "autoCenterActiveTab": true,
   "scrollableTabsMinWidth": 100,
   "autoHideHorizontalTabs": false,
   "disableOnThisDevice": false,
   "allowWorkspaceSplitOnPhone": false,
   "enableUpdateCheck": true,
   "newTabButtonPlacement": "group-toolbar",
-  "installationID": "KF8WOcan_U_hfMNmVKYTr"
+  "tabClosingBehavior": "active-right"
 }

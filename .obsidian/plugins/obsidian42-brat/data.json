@@ -1,0 +1,25 @@
+{
+  "pluginList": [
+    "obsmd-projects/obsidian-projects"
+  ],
+  "pluginSubListFrozenVersion": [
+    {
+      "repo": "obsmd-projects/obsidian-projects",
+      "version": "1.17.4",
+      "tokenName": "github-obsidian"
+    }
+  ],
+  "themesList": [],
+  "updateAtStartup": true,
+  "updateThemesAtStartup": true,
+  "enableAfterInstall": true,
+  "loggingEnabled": false,
+  "loggingPath": "BRAT-log",
+  "loggingVerboseEnabled": false,
+  "debuggingMode": false,
+  "notificationsEnabled": true,
+  "globalTokenName": "github-obsidian",
+  "personalAccessToken": "",
+  "selectLatestPluginVersionByDefault": false,
+  "allowIncompatiblePlugins": false
+}
