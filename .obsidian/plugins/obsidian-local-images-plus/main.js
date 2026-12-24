@@ -8074,7 +8074,7 @@ isSvg$2.exports.default = isSvg;
 var isSvgExports = isSvg$2.exports;
 var isSvg$1 = /*@__PURE__*/getDefaultExportFromCjs(isSvgExports);
 
-const APP_TITLE = "Local Images Plus  0.19.8";
+const APP_TITLE = "Local Images Plus  0.20.8";
 //Option to enable debugging
 let VERBOSE = false;
 function setDebug(value = false) {
@@ -8107,10 +8107,15 @@ const FM_BARE_URL_SEARCH_PATTERN = new RegExp("^(?<keypart>[ \\t]*" + SOURCE_KEY
     "(?<anchor>)(?<q1>['\"]?)" +
     "(?<link>https?:\\/\\/[^\\s'\"]+\\.(?:png|jpe?g|gif|webp|svg|avif|bmp|tiff?|ico|pdf|epub|mp3|mp4|m4a|ogg|wav|webm|mov|docx?|xlsx?|pptx?|zip)(?:[?#][^\\s'\"]*)?)" +
     "(?<q2>['\"]?)", "gm");
+//frontmatter list item that is a bare url: "  - https://host/img.jpg"
+const FM_LIST_URL_SEARCH_PATTERN = new RegExp("^(?<keypart>[ \\t]*-[ \\t]+)" +
+    "(?<anchor>)(?<q1>['\"]?)" +
+    "(?<link>https?:\\/\\/[^\\s'\"]+\\.(?:png|jpe?g|gif|webp|svg|avif|bmp|tiff?|ico|pdf|epub|mp3|mp4|m4a|ogg|wav|webm|mov|docx?|xlsx?|pptx?|zip)(?:[?#][^\\s'\"]*)?)" +
+    "(?<q2>['\"]?)", "gm");
 const CANVAS_BARE_URL_PATTERN = /"(?<link>https?:\/\/[^\s"'{}\[\]]+\.(?:png|jpe?g|gif|webp|svg|avif|bmp|tiff?|ico|pdf|epub|mp3|mp4|m4a|ogg|wav|webm|mov|docx?|xlsx?|pptx?|zip)(?:[?#][^\s"'{}\[\]]*)?)"/gm;
 const MD_SEARCH_PATTERN = [...MD_CORE_SEARCH_PATTERN, WIKILINK_SEARCH_PATTERN, WIKILINK_LOCAL_SEARCH_PATTERN];
 //patterns for the frontmatter part of a note (local links stay untouched)
-const FRONTMATTER_DOWNLOAD_PATTERN = [FM_EMBED_SEARCH_PATTERN, FM_BARE_URL_SEARCH_PATTERN, ...MD_CORE_SEARCH_PATTERN];
+const FRONTMATTER_DOWNLOAD_PATTERN = [FM_EMBED_SEARCH_PATTERN, FM_BARE_URL_SEARCH_PATTERN, FM_LIST_URL_SEARCH_PATTERN, ...MD_CORE_SEARCH_PATTERN];
 const FRONTMATTER_SEARCH_PATTERN = [
     /\[{2}(?<urllink>((http(s){0,1}).+?(\) |\..{3,4}\]{2}|\]{2}|\]{2}$|\]{2}\n)))/g,
     /\[{2}(?<loclink>(.+?(\) |\..{3,4}\]{2}|\]{2}|\]{2}$|\]{2}\n)))/g,
@@ -9263,25 +9268,13 @@ var md5 = /*@__PURE__*/getDefaultExportFromCjs(md5Exports);
  */
 const SAMPLE_CHUNK$1 = 15000;
 //extract head / middle / tail samples from an in-memory buffer
-function extractSamples(data, chunk = SAMPLE_CHUNK$1) {
+function extractSamples$1(data, chunk = SAMPLE_CHUNK$1) {
     const mid = Math.round(data.byteLength / 2);
     return [
         data.slice(0, chunk),
         data.slice(mid, mid + chunk),
         data.slice(Math.max(0, data.byteLength - chunk)),
     ];
-}
-//pure comparison of two ArrayBuffers (works on any platform)
-function compareArrayBuffers(a, b) {
-    if (a.byteLength !== b.byteLength)
-        return false;
-    const ua = new Uint8Array(a);
-    const ub = new Uint8Array(b);
-    for (let i = 0; i < ua.length; i++) {
-        if (ua[i] !== ub[i])
-            return false;
-    }
-    return true;
 }
 //decode a data-url or bare base64 string to ArrayBuffer (no Node Buffer)
 function base64ToBuff(data) {
@@ -9546,12 +9539,28 @@ function safeGetConfig(vault, key, defaultValue) {
     }
 }
 const HTML_TAG_PATTERN = /<[a-z][\s\S]*>/i;
-//convert only lines containing HTML tags; pure markdown lines are untouched
+const SVG_BLOCK_PATTERN = /<svg[\s\S]*?<\/svg>/gi;
+//convert only lines containing HTML tags; SVG blocks and pure markdown are untouched
 function convertHtmlLines(text) {
     return text
         .split("\n")
-        .map((line) => (HTML_TAG_PATTERN.test(line) ? obsidian.htmlToMarkdown(line) : line))
+        .map((line) => {
+        if (HTML_TAG_PATTERN.test(line) && !line.includes("<svg") && !line.includes("</svg>")) {
+            return obsidian.htmlToMarkdown(line);
+        }
+        return line;
+    })
         .join("\n");
+}
+//extract inline SVG blocks from text, replace each with a placeholder
+function extractSvgBlocks(text) {
+    const svgs = [];
+    const result = text.replace(SVG_BLOCK_PATTERN, (match) => {
+        const index = svgs.length;
+        svgs.push(match);
+        return `\x00SVG_PLACEHOLDER_${index}\x00`;
+    });
+    return { text: result, svgs };
 }
 function readFromDiskB(file, count, offset = 0) {
     return __awaiter(this, void 0, void 0, function* () {
@@ -17231,8 +17240,8 @@ var safeRegex$1 = /*@__PURE__*/getDefaultExportFromCjs(safeRegex_1);
 var ru = {
     "Show notifications": "Показывать уведомления",
     "Show notifications when pages were processed.": "Показывать уведомления при обработке страниц.",
-    "Context menu: download single image": "Контекстное меню: скачать отдельное изображение",
-    "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link.": "Показывать 'Скачать это изображение' при правой кнопке мыши на удалённом изображении в режиме Live Preview. Скачивает только это изображение и заменяет его ссылку.",
+    "Context menu: download single file": "Контекстное меню: скачать отдельный файл",
+    "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link.": "Показывать 'Скачать этот файл' при нажатии правой кнопкой мыши на удалённом файле в режиме Live Preview. Скачивает только этот файл и заменяет его ссылку.",
     "Disable additional commands": "Отключить дополнительные команды",
     "Do not show additional commands in command palette. Reload the plugin in settings to take effect (turn off/on).": "Не показывать дополнительные команды в палитре команд. Перезагрузите плагин в настройках для вступления в силу (выкл/вкл).",
     "Automatic processing": "Автоматическая обработка",
@@ -17361,7 +17370,7 @@ var ru = {
     "Enjoying this plugin?": "Нравится этот плагин?",
     "Searching for orphaned attachments...": "Поиск осиротевших вложений...",
     "Searching": "Поиск",
-    "Download this image": "Скачать это изображение",
+    "Download this file": "Скачать этот файл",
     "Convert HTML to Markdown": "Конвертировать HTML в Markdown",
     "Convert HTML content to Markdown before processing attachments. The entire note is converted first, then attachments are searched as usual. A notification is shown when conversion occurs.": "Конвертировать HTML-содержимое в Markdown перед обработкой вложений. Сначала заметка конвертируется целиком, затем вложения ищутся как обычно. При конвертации показывается уведомление.",
     "Note was converted from HTML to Markdown.": "Заметка была конвертирована из HTML в Markdown.",
@@ -17373,8 +17382,8 @@ var ru = {
 var pl = {
     "Show notifications": "Pokaż powiadomienia",
     "Show notifications when pages were processed.": "Pokaż powiadomienia po przetworzeniu stron.",
-    "Context menu: download single image": "Menu kontekstowe: pobierz pojedyncze zdjęcie",
-    "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link.": "Pokaż 'Pobierz to zdjęcie' po kliknięciu prawym przyciskiem myszy na zdalnym obrazie w Podglądzie na żywo. Pobiera tylko to zdjęcie i zastępuje jego link.",
+    "Context menu: download single file": "Menu kontekstowe: pobierz pojedynczy plik",
+    "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link.": "Pokaż 'Pobierz ten plik' po kliknięciu prawym przyciskiem myszy na zdalnym pliku w Podglądzie na żywo. Pobiera tylko ten plik i zastępuje jego link.",
     "Disable additional commands": "Wyłącz dodatkowe komendy",
     "Do not show additional commands in command palette. Reload the plugin in settings to take effect (turn off/on).": "Nie pokazuj dodatkowych komend w palecie komend. Przeładuj wtyczkę w ustawieniach, aby changes weszły w życie (wyłącz/włącz).",
     "Automatic processing": "Automatyczne przetwarzanie",
@@ -17496,7 +17505,7 @@ var pl = {
     "Enjoying this plugin?": "Podoba Ci się ta wtyczka?",
     "Searching for orphaned attachments...": "Szukanie osieroconych załączników...",
     "Searching": "Szukanie",
-    "Download this image": "Pobierz ten obrazek",
+    "Download this file": "Pobierz ten plik",
     "Convert HTML to Markdown": "Konwertuj HTML na Markdown",
     "Convert HTML content to Markdown before processing attachments. The entire note is converted first, then attachments are searched as usual. A notification is shown when conversion occurs.": "Konwertuj zawartość HTML na Markdown przed przetwarzaniem załączników. Najpierw cała notatka jest konwertowana, potem załączniki są szukane jak zwykle. Po konwersji wyświetlane jest powiadomienie.",
     "Note was converted from HTML to Markdown.": "Notatka została skonwertowana z HTML na Markdown.",
@@ -17508,8 +17517,8 @@ var pl = {
 var de = {
     "Show notifications": "Benachrichtigungen anzeigen",
     "Show notifications when pages were processed.": "Benachrichtigungen anzeigen, wenn Seiten verarbeitet wurden.",
-    "Context menu: download single image": "Kontextmenü: Einzelnes Bild herunterladen",
-    "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link.": "„Dieses Bild herunterladen“ anzeigen, wenn mit der rechten Maustaste auf ein externes Bild in der Live-Vorschau geklickt wird. Lädt nur dieses Bild herunter und ersetzt seinen Link.",
+    "Context menu: download single file": "Kontextmenü: Einzelne Datei herunterladen",
+    "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link.": "„Diese Datei herunterladen“ anzeigen, wenn mit der rechten Maustaste auf eine externe Datei in der Live-Vorschau geklickt wird. Lädt nur diese Datei herunter und ersetzt ihren Link.",
     "Disable additional commands": "Zusätzliche Befehle deaktivieren",
     "Do not show additional commands in command palette. Reload the plugin in settings to take effect (turn off/on).": "Zusätzliche Befehle nicht in der Befehlspalette anzeigen. Plugin in den Einstellungen neu laden, damit die Änderung wirksam wird (aus/ein).",
     "Automatic processing": "Automatische Verarbeitung",
@@ -17628,7 +17637,7 @@ var de = {
     "Enjoying this plugin?": "Gefällt Ihnen dieses Plugin?",
     "Searching for orphaned attachments...": "Suche nach verwaisten Anhängen...",
     "Searching": "Suche",
-    "Download this image": "Dieses Bild herunterladen",
+    "Download this file": "Diese Datei herunterladen",
     "Convert HTML to Markdown": "HTML in Markdown konvertieren",
     "Convert HTML content to Markdown before processing attachments. The entire note is converted first, then attachments are searched as usual. A notification is shown when conversion occurs.": "HTML-Inhalt vor der Verarbeitung von Anhängen in Markdown konvertieren. Die gesamte Notiz wird zuerst konvertiert, dann werden Anhänge wie gewohnt gesucht. Bei der Konvertierung wird eine Benachrichtigung angezeigt.",
     "Note was converted from HTML to Markdown.": "Notiz wurde von HTML in Markdown konvertiert.",
@@ -17640,8 +17649,8 @@ var de = {
 var fr = {
     "Show notifications": "Afficher les notifications",
     "Show notifications when pages were processed.": "Afficher les notifications lorsque les pages ont été traitées.",
-    "Context menu: download single image": "Menu contextuel : télécharger une seule image",
-    "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link.": "Afficher 'Télécharger cette image' lors du clic droit sur une image distante dans l'aperçu en direct. Télécharge uniquement cette image et remplace son lien.",
+    "Context menu: download single file": "Menu contextuel : télécharger un seul fichier",
+    "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link.": "Afficher 'Télécharger ce fichier' lors du clic droit sur un fichier distant dans l'aperçu en direct. Télécharge uniquement ce fichier et remplace son lien.",
     "Disable additional commands": "Désactiver les commandes supplémentaires",
     "Do not show additional commands in command palette. Reload the plugin in settings to take effect (turn off/on).": "Ne pas afficher les commandes supplémentaires dans la palette de commandes. Rechargez le plugin dans les paramètres pour que cela prenne effet (désactiver/réactiver).",
     "Automatic processing": "Traitement automatique",
@@ -17763,7 +17772,7 @@ var fr = {
     "Enjoying this plugin?": "Vous aimez ce plugin ?",
     "Searching for orphaned attachments...": "Recherche de pièces jointes orphelines...",
     "Searching": "Recherche",
-    "Download this image": "Télécharger cette image",
+    "Download this file": "Télécharger ce fichier",
     "Convert HTML to Markdown": "Convertir HTML en Markdown",
     "Convert HTML content to Markdown before processing attachments. The entire note is converted first, then attachments are searched as usual. A notification is shown when conversion occurs.": "Convertir le contenu HTML en Markdown avant de traiter les pièces jointes. La note entière est d'abord convertie, puis les pièces jointes sont recherchées comme d'habitude. Une notification est affichée lors de la conversion.",
     "Note was converted from HTML to Markdown.": "La note a été convertie du HTML en Markdown.",
@@ -17775,8 +17784,8 @@ var fr = {
 var es = {
     "Show notifications": "Mostrar notificaciones",
     "Show notifications when pages were processed.": "Mostrar notificaciones cuando se procesaron las páginas.",
-    "Context menu: download single image": "Menú contextual: descargar imagen individual",
-    "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link.": "Mostrar 'Descargar esta imagen' al hacer clic derecho en una imagen remota en Vista Previa. Descarga solo esa imagen y reemplaza su enlace.",
+    "Context menu: download single file": "Menú contextual: descargar archivo individual",
+    "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link.": "Mostrar 'Descargar este archivo' al hacer clic derecho en un archivo remoto en Vista Previa. Descarga solo ese archivo y reemplaza su enlace.",
     "Disable additional commands": "Deshabilitar comandos adicionales",
     "Do not show additional commands in command palette. Reload the plugin in settings to take effect (turn off/on).": "No mostrar comandos adicionales en la paleta de comandos. Recargue el plugin en la configuración para que surta efecto (apagar/encender).",
     "Automatic processing": "Procesamiento automático",
@@ -17898,7 +17907,7 @@ var es = {
     "Enjoying this plugin?": "¿Te gusta este plugin?",
     "Searching for orphaned attachments...": "Buscando archivos adjuntos huérfanos...",
     "Searching": "Búsqueda",
-    "Download this image": "Descargar esta imagen",
+    "Download this file": "Descargar este archivo",
     "Convert HTML to Markdown": "Convertir HTML a Markdown",
     "Convert HTML content to Markdown before processing attachments. The entire note is converted first, then attachments are searched as usual. A notification is shown when conversion occurs.": "Convertir contenido HTML a Markdown antes de procesar los archivos adjuntos. Primero se convierte la nota completa, luego se buscan los archivos adjuntos como de costumbre. Se muestra una notificación cuando ocurre la conversión.",
     "Note was converted from HTML to Markdown.": "La nota fue convertida de HTML a Markdown.",
@@ -17910,8 +17919,8 @@ var es = {
 var it = {
     "Show notifications": "Mostra notifiche",
     "Show notifications when pages were processed.": "Mostra notifiche quando le pagine sono state elaborate.",
-    "Context menu: download single image": "Menu contestuale: scarica singola immagine",
-    "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link.": "Mostra 'Scarica questa immagine' cliccando con il tasto destro su un'immagine remota in Anteprima Live. Scarica solo quell'immagine e sostituisce il suo link.",
+    "Context menu: download single file": "Menu contestuale: scarica singolo file",
+    "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link.": "Mostra 'Scarica questo file' cliccando con il tasto destro su un file remoto in Anteprima Live. Scarica solo quel file e sostituisce il suo link.",
     "Disable additional commands": "Disabilita comandi aggiuntivi",
     "Do not show additional commands in command palette. Reload the plugin in settings to take effect (turn off/on).": "Non mostrare comandi aggiuntivi nella tavolozza dei comandi. Ricarica il plugin nelle impostazioni per rendere effettive le modifiche (spegni/accendi).",
     "Automatic processing": "Elaborazione automatica",
@@ -18033,7 +18042,7 @@ var it = {
     "Enjoying this plugin?": "Ti piace questo plugin?",
     "Searching for orphaned attachments...": "Ricerca allegati orfani...",
     "Searching": "Ricerca",
-    "Download this image": "Scarica questa immagine",
+    "Download this file": "Scarica questo file",
     "Convert HTML to Markdown": "Converti HTML in Markdown",
     "Convert HTML content to Markdown before processing attachments. The entire note is converted first, then attachments are searched as usual. A notification is shown when conversion occurs.": "Converti il contenuto HTML in Markdown prima di elaborare gli allegati. L'intera nota viene convertita prima, poi gli allegati vengono cercati come al solito. Viene mostrata una notifica quando avviene la conversione.",
     "Note was converted from HTML to Markdown.": "La nota è stata convertita da HTML in Markdown.",
@@ -18045,8 +18054,8 @@ var it = {
 var pt = {
     "Show notifications": "Mostrar notificações",
     "Show notifications when pages were processed.": "Mostrar notificações quando as páginas foram processadas.",
-    "Context menu: download single image": "Menu de contexto: baixar imagem individual",
-    "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link.": "Mostrar 'Baixar esta imagem' ao clicar com o botão direito em uma imagem remota na Visualização ao Vivo. Baixa apenas essa imagem e substitui o link.",
+    "Context menu: download single file": "Menu de contexto: baixar arquivo individual",
+    "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link.": "Mostrar 'Baixar este arquivo' ao clicar com o botão direito em um arquivo remoto na Visualização ao Vivo. Baixa apenas esse arquivo e substitui o link.",
     "Disable additional commands": "Desativar comandos adicionais",
     "Do not show additional commands in command palette. Reload the plugin in settings to take effect (turn off/on).": "Não mostrar comandos adicionais na paleta de comandos. Recarregue o plugin nas configurações para ter efeito (desligar/ligar).",
     "Automatic processing": "Processamento automático",
@@ -18168,7 +18177,7 @@ var pt = {
     "Enjoying this plugin?": "Gostando deste plugin?",
     "Searching for orphaned attachments...": "Procurando anexos órfãos...",
     "Searching": "Pesquisa",
-    "Download this image": "Baixar esta imagem",
+    "Download this file": "Baixar este arquivo",
     "Convert HTML to Markdown": "Converter HTML para Markdown",
     "Convert HTML content to Markdown before processing attachments. The entire note is converted first, then attachments are searched as usual. A notification is shown when conversion occurs.": "Converter conteúdo HTML para Markdown antes de processar anexos. A nota inteira é convertida primeiro, depois os anexos são procurados normalmente. Uma notificação é exibida quando a conversão ocorre.",
     "Note was converted from HTML to Markdown.": "A nota foi convertida de HTML para Markdown.",
@@ -18180,8 +18189,8 @@ var pt = {
 var ptBR = {
     "Show notifications": "Exibir notificações",
     "Show notifications when pages were processed.": "Exibir notificações quando as páginas forem processadas.",
-    "Context menu: download single image": "Menu de contexto: baixar imagem única",
-    "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link.": "Exibir 'Baixar esta imagem' ao clicar com o botão direito em uma imagem remota na Visualização ao Vivo. Baixa apenas essa imagem e substitui o link.",
+    "Context menu: download single file": "Menu de contexto: baixar arquivo único",
+    "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link.": "Exibir 'Baixar este arquivo' ao clicar com o botão direito em um arquivo remoto na Visualização ao Vivo. Baixa apenas esse arquivo e substitui o link.",
     "Disable additional commands": "Desativar comandos adicionais",
     "Do not show additional commands in command palette. Reload the plugin in settings to take effect (turn off/on).": "Não exibir comandos adicionais na paleta de comandos. Recarregue o plugin nas configurações para que faça efeito (desligar/ligar).",
     "Automatic processing": "Processamento automático",
@@ -18303,7 +18312,7 @@ var ptBR = {
     "Enjoying this plugin?": "Gostando deste plugin?",
     "Searching for orphaned attachments...": "Procurando anexos órfãos...",
     "Searching": "Pesquisa",
-    "Download this image": "Baixar esta imagem",
+    "Download this file": "Baixar este arquivo",
     "Convert HTML to Markdown": "Converter HTML para Markdown",
     "Convert HTML content to Markdown before processing attachments. The entire note is converted first, then attachments are searched as usual. A notification is shown when conversion occurs.": "Converter conteúdo HTML para Markdown antes de processar anexos. A nota inteira é convertida primeiro, depois os anexos são procurados normalmente. Uma notificação é exibida quando a conversão ocorre.",
     "Note was converted from HTML to Markdown.": "A nota foi convertida de HTML para Markdown.",
@@ -18315,8 +18324,8 @@ var ptBR = {
 var ja = {
     "Show notifications": "通知を表示",
     "Show notifications when pages were processed.": "ページが処理されたときに通知を表示します。",
-    "Context menu: download single image": "コンテキストメニュー: 単一画像をダウンロード",
-    "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link.": "ライブプレビューでリモート画像を右クリックしたときに「この画像をダウンロード」を表示します。その画像のみをダウンロードし、リンクを置き換えます。",
+    "Context menu: download single file": "コンテキストメニュー: 単一ファイルをダウンロード",
+    "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link.": "ライブプレビューでリモートファイルを右クリックしたときに「このファイルをダウンロード」を表示します。そのファイルのみをダウンロードし、リンクを置き換えます。",
     "Disable additional commands": "追加コマンドを無効化",
     "Do not show additional commands in command palette. Reload the plugin in settings to take effect (turn off/on).": "コマンドパレットに追加コマンドを表示しません。設定でプラグインをリロードして有効にしてください（オフ/オン）。",
     "Automatic processing": "自動処理",
@@ -18438,7 +18447,7 @@ var ja = {
     "Enjoying this plugin?": "このプラグインは気に入っていますか？",
     "Searching for orphaned attachments...": "孤立した添付ファイルを検索中...",
     "Searching": "検索",
-    "Download this image": "この画像をダウンロード",
+    "Download this file": "このファイルをダウンロード",
     "Convert HTML to Markdown": "HTMLをMarkdownに変換",
     "Convert HTML content to Markdown before processing attachments. The entire note is converted first, then attachments are searched as usual. A notification is shown when conversion occurs.": "添付ファイルを処理する前にHTMLコンテンツをMarkdownに変換します。まずノート全体が変換され、その後いつものように添付ファイルが検索されます。変換時には通知が表示されます。",
     "Note was converted from HTML to Markdown.": "ノートがHTMLからMarkdownに変換されました。",
@@ -18450,8 +18459,8 @@ var ja = {
 var ko = {
     "Show notifications": "알림 표시",
     "Show notifications when pages were processed.": "페이지가 처리될 때 알림을 표시합니다.",
-    "Context menu: download single image": "컨텍스트 메뉴: 단일 이미지 다운로드",
-    "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link.": "라이브 미리보기에서 원격 이미지를 우클릭할 때 '이 이미지 다운로드'를 표시합니다. 해당 이미지만 다운로드하고 링크를 대체합니다.",
+    "Context menu: download single file": "컨텍스트 메뉴: 단일 파일 다운로드",
+    "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link.": "라이브 미리보기에서 원격 파일을 우클릭할 때 '이 파일 다운로드'를 표시합니다. 해당 파일만 다운로드하고 링크를 대체합니다.",
     "Disable additional commands": "추가 명령 비활성화",
     "Do not show additional commands in command palette. Reload the plugin in settings to take effect (turn off/on).": "명령 팔레트에 추가 명령을 표시하지 않습니다. 설정에서 플러그인을 다시 로드하여 적용하세요 (끄기/켜기).",
     "Automatic processing": "자동 처리",
@@ -18573,7 +18582,7 @@ var ko = {
     "Enjoying this plugin?": "이 플러그인이 마음에 드시나요?",
     "Searching for orphaned attachments...": "고아 첨부 파일 검색 중...",
     "Searching": "검색",
-    "Download this image": "이 이미지 다운로드",
+    "Download this file": "이 파일 다운로드",
     "Convert HTML to Markdown": "HTML을 Markdown으로 변환",
     "Convert HTML content to Markdown before processing attachments. The entire note is converted first, then attachments are searched as usual. A notification is shown when conversion occurs.": "첨부 파일을 처리하기 전에 HTML 콘텐츠를 Markdown으로 변환합니다. 먼저 노트 전체가 변환된 다음 첨부 파일이 평소처럼 검색됩니다. 변환 시 알림이 표시됩니다.",
     "Note was converted from HTML to Markdown.": "노트가 HTML에서 Markdown으로 변환되었습니다.",
@@ -18585,8 +18594,8 @@ var ko = {
 var zh = {
     "Show notifications": "显示通知",
     "Show notifications when pages were processed.": "页面处理完成时显示通知。",
-    "Context menu: download single image": "右键菜单: 下载单张图片",
-    "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link.": "在实时预览中右键点击远程图片时显示'下载此图片'。仅下载该图片并替换其链接。",
+    "Context menu: download single file": "右键菜单: 下载单个文件",
+    "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link.": "在实时预览中右键点击远程文件时显示'下载此文件'。仅下载该文件并替换其链接。",
     "Disable additional commands": "禁用额外命令",
     "Do not show additional commands in command palette. Reload the plugin in settings to take effect (turn off/on).": "在命令面板中不显示额外命令。在设置中重新加载插件以生效（关闭/开启）。",
     "Automatic processing": "自动处理",
@@ -18708,7 +18717,7 @@ var zh = {
     "Enjoying this plugin?": "喜欢这个插件吗？",
     "Searching for orphaned attachments...": "正在搜索孤立附件...",
     "Searching": "搜索",
-    "Download this image": "下载此图片",
+    "Download this file": "下载此文件",
     "Convert HTML to Markdown": "将HTML转换为Markdown",
     "Convert HTML content to Markdown before processing attachments. The entire note is converted first, then attachments are searched as usual. A notification is shown when conversion occurs.": "在处理附件之前将HTML内容转换为Markdown。首先转换整个笔记，然后照常搜索附件。转换时会显示通知。",
     "Note was converted from HTML to Markdown.": "笔记已从HTML转换为Markdown。",
@@ -18720,8 +18729,8 @@ var zh = {
 var zhTW = {
     "Show notifications": "顯示通知",
     "Show notifications when pages were processed.": "頁面處理完成時顯示通知。",
-    "Context menu: download single image": "右鍵選單: 下載單張圖片",
-    "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link.": "在即時預覽中右鍵點擊遠程圖片時顯示'下載此圖片'。僅下載該圖片並替換其連結。",
+    "Context menu: download single file": "右鍵選單: 下載單一檔案",
+    "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link.": "在即時預覽中右鍵點擊遠端檔案時顯示'下載此檔案'。僅下載該檔案並替換其連結。",
     "Disable additional commands": "停用額外指令",
     "Do not show additional commands in command palette. Reload the plugin in settings to take effect (turn off/on).": "在命令面板中不顯示額外指令。在設定中重新載入外掛以生效（關閉/開啟）。",
     "Automatic processing": "自動處理",
@@ -18841,7 +18850,7 @@ var zhTW = {
     "Enjoying this plugin?": "喜歡此外掛嗎？",
     "Searching for orphaned attachments...": "正在搜尋孤立附件...",
     "Searching": "搜尋",
-    "Download this image": "下載此圖片",
+    "Download this file": "下載此檔案",
     "Convert HTML to Markdown": "將HTML轉換為Markdown",
     "Convert HTML content to Markdown before processing attachments. The entire note is converted first, then attachments are searched as usual. A notification is shown when conversion occurs.": "在處理附件之前將HTML內容轉換為Markdown。首先轉換整個筆記，然後照常搜尋附件。轉換時會顯示通知。",
     "Note was converted from HTML to Markdown.": "筆記已從HTML轉換為Markdown。",
@@ -18853,8 +18862,8 @@ var zhTW = {
 var uk = {
     "Show notifications": "Показувати сповіщення",
     "Show notifications when pages were processed.": "Показувати сповіщення, коли сторінки були оброблені.",
-    "Context menu: download single image": "Контекстне меню: завантажити окреме зображення",
-    "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link.": "Показувати 'Завантажити це зображення' при правий кнопці миші на віддаленому зображенні в Live Preview. Завантажує тільки це зображення і замінює його посилання.",
+    "Context menu: download single file": "Контекстне меню: завантажити окремий файл",
+    "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link.": "Показувати 'Завантажити цей файл' при натисканні правої кнопки миші на віддаленому файлі в Live Preview. Завантажує лише цей файл і замінює його посилання.",
     "Disable additional commands": "Вимкнути додаткові команди",
     "Do not show additional commands in command palette. Reload the plugin in settings to take effect (turn off/on).": "Не показувати додаткові команди в палітрі команд. Перезавантажте плагін у налаштуваннях для вступу в силу (вимк/увмк).",
     "Automatic processing": "Автоматична обробка",
@@ -18976,7 +18985,7 @@ var uk = {
     "Enjoying this plugin?": "Подобається цей плагін?",
     "Searching for orphaned attachments...": "Пошук осиротілих вкладень...",
     "Searching": "Пошук",
-    "Download this image": "Завантажити це зображення",
+    "Download this file": "Завантажити цей файл",
     "Convert HTML to Markdown": "Конвертувати HTML в Markdown",
     "Convert HTML content to Markdown before processing attachments. The entire note is converted first, then attachments are searched as usual. A notification is shown when conversion occurs.": "Конвертувати HTML-вміст у Markdown перед обробкою вкладень. Спочатку нотатка конвертується повністю, потім вкладення шукаються як зазвичай. Під час конвертації показується сповіщення.",
     "Note was converted from HTML to Markdown.": "Нотатку було конвертовано з HTML у Markdown.",
@@ -18988,8 +18997,8 @@ var uk = {
 var tr = {
     "Show notifications": "Bildirimleri Göster",
     "Show notifications when pages were processed.": "Sayfalar işlendiğinde bildirimleri göster.",
-    "Context menu: download single image": "Bağlam menüsü: tek görsel indir",
-    "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link.": "Canlı Önizleme'de uzak bir görsele sağ tıklandığında 'Bu görseli indir' göster. Sadece o görseli indirir ve bağlantısını değiştirir.",
+    "Context menu: download single file": "Bağlam menüsü: tek dosya indir",
+    "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link.": "Canlı Önizleme'de uzak bir dosyaya sağ tıklandığında 'Bu dosyayı indir' göster. Sadece o dosyayı indirir ve bağlantısını değiştirir.",
     "Disable additional commands": "Ek komutları devre dışı bırak",
     "Do not show additional commands in command palette. Reload the plugin in settings to take effect (turn off/on).": "Komut paletinde ek komutları gösterme. Ayarlar eklentiyi yeniden yükleyerek etkili hale getirin (kapat/aç).",
     "Automatic processing": "Otomatik işleme",
@@ -19111,7 +19120,7 @@ var tr = {
     "Enjoying this plugin?": "Bu eklentiyi beğendiniz mi?",
     "Searching for orphaned attachments...": "Yetim ekler aranıyor...",
     "Searching": "Arama",
-    "Download this image": "Bu resmi indir",
+    "Download this file": "Bu dosyayı indir",
     "Convert HTML to Markdown": "HTML'yi Markdown'a dönüştür",
     "Convert HTML content to Markdown before processing attachments. The entire note is converted first, then attachments are searched as usual. A notification is shown when conversion occurs.": "Ekleri işlemeden önce HTML içeriğini Markdown'a dönüştürün. Önce tüm not dönüştürülür, sonra ekler her zamanki gibi aranır. Dönüştürme olduğunda bildirim gösterilir.",
     "Note was converted from HTML to Markdown.": "Not HTML'den Markdown'a dönüştürüldü.",
@@ -19123,8 +19132,8 @@ var tr = {
 var nl = {
     "Show notifications": "Meldingen tonen",
     "Show notifications when pages were processed.": "Meldingen tonen wanneer pagina's zijn verwerkt.",
-    "Context menu: download single image": "Contextmenu: enkele afbeelding downloaden",
-    "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link.": "Toon 'Deze afbeelding downloaden' bij rechtsklikken op een externe afbeelding in Live Preview. Downloadt alleen die afbeelding en vervangt de link.",
+    "Context menu: download single file": "Contextmenu: enkel bestand downloaden",
+    "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link.": "Toon 'Dit bestand downloaden' bij rechtsklikken op een extern bestand in Live Preview. Downloadt alleen dat bestand en vervangt de link.",
     "Disable additional commands": "Extra commando's uitschakelen",
     "Do not show additional commands in command palette. Reload the plugin in settings to take effect (turn off/on).": "Extra commando's niet tonen in het commandopalet. Herlaad de plugin in de instellingen om effect te laten treden (uit/aan).",
     "Automatic processing": "Automatische verwerking",
@@ -19246,7 +19255,7 @@ var nl = {
     "Enjoying this plugin?": "Bevalt deze plugin?",
     "Searching for orphaned attachments...": "Zoeken naar weesbijlagen...",
     "Searching": "Zoeken",
-    "Download this image": "Deze afbeelding downloaden",
+    "Download this file": "Dit bestand downloaden",
     "Convert HTML to Markdown": "HTML naar Markdown converteren",
     "Convert HTML content to Markdown before processing attachments. The entire note is converted first, then attachments are searched as usual. A notification is shown when conversion occurs.": "HTML-inhoud naar Markdown converteren voordat bijlagen worden verwerkt. De hele notitie wordt eerst geconverteerd, dan worden bijlagen zoals gebruikelijk gezocht. Er wordt een melding weergegeven bij conversie.",
     "Note was converted from HTML to Markdown.": "Notitie is van HTML naar Markdown geconverteerd.",
@@ -19370,8 +19379,8 @@ class SettingTab extends obsidian.PluginSettingTab {
             yield this.plugin.saveSettings();
         })));
         new obsidian.Setting(elInterface)
-            .setName(translate("Context menu: download single image"))
-            .setDesc(translate("Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link."))
+            .setName(translate("Context menu: download single file"))
+            .setDesc(translate("Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link."))
             .addToggle((toggle) => toggle
             .setValue(this.plugin.settings.contextMenuDownload)
             .onChange((value) => __awaiter(this, void 0, void 0, function* () {
@@ -19605,7 +19614,7 @@ class SettingTab extends obsidian.PluginSettingTab {
                 }
             }));
             text.inputEl.rows = 4;
-            text.inputEl.style.width = "100%";
+            text.inputEl.addClass("full-width-input");
         });
         new obsidian.Setting(elProcessing)
             .setName(translate("Image Quality"))
@@ -19813,6 +19822,29 @@ class SettingTab extends obsidian.PluginSettingTab {
         bmcLink.setText("☕  " + translate("Buy me a coffee"));
         this.displSw(containerEl);
     }
+}
+
+/* Pure helpers for updating attachment paths after a note rename. */
+function attachmentDirForNote(mediaRootDir, noteName) {
+    return mediaRootDir.replace("${notename}", noteName);
+}
+function replaceAttachmentFolderInLinks(content, oldRootDir, newRootDir) {
+    if (!oldRootDir || oldRootDir === newRootDir) {
+        return content;
+    }
+    const encodedOldRootDir = encodeURI(oldRootDir);
+    const encodedNewRootDir = encodeURI(newRootDir);
+    const replacements = [
+        ["[" + oldRootDir, "[" + newRootDir],
+        ["](" + encodedOldRootDir, "](" + encodedNewRootDir],
+        ["](<" + encodedOldRootDir, "](<" + encodedNewRootDir],
+        ["](<" + oldRootDir, "](<" + newRootDir],
+    ];
+    let updated = content;
+    for (const [oldPart, newPart] of replacements) {
+        updated = updated.split(oldPart).join(newPart);
+    }
+    return updated;
 }
 
 var AsyncLock$1 = function (opts) {
@@ -20211,7 +20243,7 @@ function imageTagProcessor(app, noteFile, settings, defaultdir, source = "") {
                 }
                 try {
                     const mediaDir = yield getMDir(app.app, noteFile, settings, defaultdir, unique);
-                    const { fileName, needWrite } = yield lock.acquire(link, function () {
+                    const { fileName } = yield lock.acquire(link, function () {
                         return __awaiter(this, void 0, void 0, function* () {
                             const parsedUrl = new URL(link);
                             let fileExt = yield getFileExt(fileData, parsedUrl.pathname);
@@ -20332,7 +20364,6 @@ function getRDir(noteFile, settings, fileName, link = undefined) {
 }
 function getMDir(app, noteFile, settings, defaultdir = false, unique = "") {
     return __awaiter(this, void 0, void 0, function* () {
-        noteFile.parent.path;
         const current_date = obsidian.moment().format(settings.DateFormat);
         const obsmediadir = safeGetConfig(app.vault, "attachmentFolderPath", "./");
         const mediadir = settings.mediaRootDir;
@@ -20389,7 +20420,7 @@ function chooseFileName(adapter, dir, link, contentData, settings, ctx = {}) {
             // use undecoded pathname if URI is malformed
         }
         const originalname = rawName.endsWith("/") ? "" : path$1.parse(rawName).name;
-        const nameCtx = Object.assign(Object.assign({}, ctx), { md5: md5Sig(extractSamples(contentData)), originalname: originalname, unique: Math.random().toString(16).slice(2) });
+        const nameCtx = Object.assign(Object.assign({}, ctx), { md5: md5Sig(extractSamples$1(contentData)), originalname: originalname, unique: Math.random().toString(16).slice(2) });
         const baseName = renderNameTemplate(settings.FileNameTemplate, nameCtx, "file");
         const { fileName, needWrite } = yield resolveUniqueName(adapter, dir, baseName, fileExt, nameCtx.md5, { kind: "data", data: contentData });
         logError("File name: " + fileName, false);
@@ -20532,7 +20563,6 @@ class ModalW1 extends obsidian.Modal {
 }
 
 const path = nodePath$1;
-nodeFs === null || nodeFs === void 0 ? void 0 : nodeFs.promises;
 //import { count, log } from "console"
 class LocalImagesPlugin extends obsidian.Plugin {
     constructor() {
@@ -20549,6 +20579,7 @@ class LocalImagesPlugin extends obsidian.Plugin {
         this.ctxMenuImageFile = null;
         this.origMenuShow = null;
         this.ribbonIconEl = null;
+        this.isLoaded = false;
         // using arrow syntax for callbacks to correctly pass this context
         this.processActivePage = (defaultdir = false) => () => __awaiter(this, void 0, void 0, function* () {
             logError("processActivePage");
@@ -20591,7 +20622,7 @@ class LocalImagesPlugin extends obsidian.Plugin {
         });
         this.removeOrphans = (type = undefined, filesToRemove = undefined, noteFile = undefined) => () => __awaiter(this, void 0, void 0, function* () {
             var _a, _b, _c, _d, _e, _f, _g, _h;
-            const obsmediadir = safeGetConfig(app.vault, "attachmentFolderPath", "./");
+            const obsmediadir = safeGetConfig(this.app.vault, "attachmentFolderPath", "./");
             const allFiles = this.app.vault.getFiles();
             let oldRootdir = this.settings.mediaRootDir;
             if (type == "plugin") {
@@ -20891,7 +20922,7 @@ class LocalImagesPlugin extends obsidian.Plugin {
                         "Confirm remove " +
                             orphanedAttachments.length +
                             " orphan(s) from '" +
-                            obsmediadir +
+                            String(obsmediadir) +
                             "  '\r\n \
           NOTE: Be careful when running this command on Obsidian attachments folder, since some html-linked files may also be moved.\r\n      ";
                     mod.plugin = this;
@@ -20910,7 +20941,7 @@ class LocalImagesPlugin extends obsidian.Plugin {
                     filesToRemove.forEach((el) => {
                         if (remcompl) {
                             msg = "were deleted completely.";
-                            this.app.vault.delete(el, true);
+                            void this.app.vault.delete(el, true);
                         }
                         else {
                             if (useSysTrash) {
@@ -20919,7 +20950,7 @@ class LocalImagesPlugin extends obsidian.Plugin {
                             else {
                                 msg = "were moved to the Obsidian garbage can.";
                             }
-                            this.app.vault.trash(el, useSysTrash);
+                            void this.app.vault.trash(el, useSysTrash);
                         }
                     });
                 }
@@ -20954,7 +20985,7 @@ class LocalImagesPlugin extends obsidian.Plugin {
                     const embeds = metaCache === null || metaCache === void 0 ? void 0 : metaCache.embeds;
                     if (obsmdir != "" && !(yield this.app.vault.adapter.exists(obsmdir))) {
                         if (!this.settings.DoNotCreateObsFolder) {
-                            this.ensureFolderExists(obsmdir);
+                            void this.ensureFolderExists(obsmdir);
                             this.Notify(translate("You obsidian media folder set to {p}, and has been created by the plugin. Please, try again.", [obsmdir]));
                             this.onRet();
                         }
@@ -20996,7 +21027,7 @@ class LocalImagesPlugin extends obsidian.Plugin {
                                     logError("newBinData: ");
                                     logError(newBinData);
                                     if (newBinData != null) {
-                                        contentHash = md5Sig(extractSamples(newBinData));
+                                        contentHash = md5Sig(extractSamples$1(newBinData));
                                         targetExt = compExt;
                                     }
                                 }
@@ -21036,11 +21067,6 @@ class LocalImagesPlugin extends obsidian.Plugin {
                                         logError(error);
                                     }
                                 }
-                                const TagsParams = {
-                                    OldTag: oldtag,
-                                    pathMd: pathMd,
-                                    pathWiki: pathWiki,
-                                };
                                 // const vvv = MarkdownLinkParser(el.link);
                                 const useMdLinks = this.settings.useMarkdownLinkFormat ||
                                     safeGetConfig(this.app.vault, "useMarkdownLinks", false);
@@ -21087,7 +21113,7 @@ class LocalImagesPlugin extends obsidian.Plugin {
                                 noteFile.parent.path,
                                 newName + " (" + ind + ")" + ".md",
                             ]);
-                            let fExist = yield this.app.vault.exists(fullPath);
+                            yield this.app.vault.exists(fullPath);
                         }
                         yield this.app.vault.rename(noteFile, fullPath);
                         this.Notify(translate("The note was renamed to {p}", [fullPath]));
@@ -21111,65 +21137,74 @@ class LocalImagesPlugin extends obsidian.Plugin {
             for (const page of iteration) {
                 if (this.processingFiles.has(page.path))
                     continue;
-                this.processPage(page, false);
+                void this.processPage(page, false);
             }
         });
     }
     onload() {
+        this.isLoaded = true;
+        this.settings = Object.assign({}, DEFAULT_SETTINGS);
+        this.registerCommands();
         void this.initPlugin();
+    }
+    // Commands registered synchronously — before any async gap —
+    // so Obsidian can properly clean them up on unload.
+    registerCommands() {
+        this.addCommand({
+            id: "download-images",
+            name: "Localize attachments for the current note (plugin folder)",
+            callback: this.processActivePage(false),
+        });
+        this.addCommand({
+            id: "download-images-def",
+            name: "Localize attachments for the current note (Obsidian folder)",
+            callback: this.processActivePage(true),
+        });
+        if (!this.settings.disAddCom) {
+            this.ribbonIconEl = this.addRibbonIcon("dice", APP_TITLE + "\r\nLocalize attachments (plugin folder)", () => {
+                void this.processActivePage(false)();
+            });
+            this.addCommand({
+                id: "set-title-as-name",
+                name: "Set the first found # header as a note name.",
+                callback: this.setTitleAsName,
+            });
+            this.addCommand({
+                id: "download-images-all",
+                name: "Localize attachments for all your notes (plugin folder)",
+                callback: this.openProcessAllModal,
+            });
+            this.addCommand({
+                id: "convert-selection-to-URI",
+                name: "Convert selection to URI",
+                callback: this.convertSelToURI,
+            });
+            this.addCommand({
+                id: "convert-selection-to-md",
+                name: "Convert selection from html to markdown",
+                callback: this.convertSelToMD,
+            });
+            this.addCommand({
+                id: "remove-orphans-from-obsidian-folder",
+                name: "Remove all orphaned attachments (Obsidian folder)",
+                callback: () => {
+                    void this.removeOrphans("obsidian")();
+                },
+            });
+            this.addCommand({
+                id: "remove-orphans-from-plugin-folder",
+                name: "Remove all orphaned attachments (Plugin folder)",
+                callback: () => {
+                    void this.removeOrphans("plugin")();
+                },
+            });
+        }
     }
     initPlugin() {
         return __awaiter(this, void 0, void 0, function* () {
             yield this.loadSettings();
-            this.addCommand({
-                id: "download-images",
-                name: "Localize attachments for the current note (plugin folder)",
-                callback: this.processActivePage(false),
-            });
-            this.addCommand({
-                id: "download-images-def",
-                name: "Localize attachments for the current note (Obsidian folder)",
-                callback: this.processActivePage(true),
-            });
-            if (!this.settings.disAddCom) {
-                this.ribbonIconEl = this.addRibbonIcon("dice", APP_TITLE + "\r\nLocalize attachments (plugin folder)", () => {
-                    this.processActivePage(false)();
-                });
-                this.addCommand({
-                    id: "set-title-as-name",
-                    name: "Set the first found # header as a note name.",
-                    callback: this.setTitleAsName,
-                });
-                this.addCommand({
-                    id: "download-images-all",
-                    name: "Localize attachments for all your notes (plugin folder)",
-                    callback: this.openProcessAllModal,
-                });
-                this.addCommand({
-                    id: "convert-selection-to-URI",
-                    name: "Convert selection to URI",
-                    callback: this.convertSelToURI,
-                });
-                this.addCommand({
-                    id: "convert-selection-to-md",
-                    name: "Convert selection from html to markdown",
-                    callback: this.convertSelToMD,
-                });
-                this.addCommand({
-                    id: "remove-orphans-from-obsidian-folder",
-                    name: "Remove all orphaned attachments (Obsidian folder)",
-                    callback: () => {
-                        this.removeOrphans("obsidian")();
-                    },
-                });
-                this.addCommand({
-                    id: "remove-orphans-from-plugin-folder",
-                    name: "Remove all orphaned attachments (Plugin folder)",
-                    callback: () => {
-                        this.removeOrphans("plugin")();
-                    },
-                });
-            }
+            if (!this.isLoaded)
+                return;
             //the image widget builds its own context menu and never triggers workspace "editor-menu",
             //so remember the clicked remote image here and inject the item when the menu is about to show
             this.registerDomEvent(document, "contextmenu", (evt) => {
@@ -21206,30 +21241,30 @@ class LocalImagesPlugin extends obsidian.Plugin {
                 if (src && file && plugin.settings.contextMenuDownload) {
                     this.addItem((item) => {
                         item
-                            .setTitle(translate("Download this image"))
+                            .setTitle(translate("Download this file"))
                             .setSection("image")
                             .setIcon("download")
                             .onClick(() => {
-                            plugin.downloadSingleImage(file, src);
+                            void plugin.downloadSingleImage(file, src);
                         });
                     });
                 }
                 return plugin.origMenuShow.call(this, evt);
             };
             // Some file has been created
-            this.app.vault.on("create", (file) => __awaiter(this, void 0, void 0, function* () {
+            this.registerEvent(this.app.vault.on("create", (file) => __awaiter(this, void 0, void 0, function* () {
                 var _a;
                 logError("New file created: " + file.path);
                 if (this.ExemplaryOfMD(file.path) &&
                     !this.ThePathExcluded(String((_a = file.parent) === null || _a === void 0 ? void 0 : _a.path))) {
-                    this.onMdCreateFunc(file);
+                    void this.onMdCreateFunc(file);
                 }
                 else {
-                    this.onFCreateFunc(file);
+                    void this.onFCreateFunc(file);
                 }
-            }));
+            })));
             // Some file has been deleted
-            this.app.vault.on("delete", (file) => __awaiter(this, void 0, void 0, function* () {
+            this.registerEvent(this.app.vault.on("delete", (file) => __awaiter(this, void 0, void 0, function* () {
                 if (!file ||
                     !(file instanceof obsidian.TFile) ||
                     !this.ExemplaryOfMD(file.path) ||
@@ -21248,7 +21283,7 @@ class LocalImagesPlugin extends obsidian.Plugin {
                     }
                     try {
                         if (this.app.vault.getAbstractFileByPath(rootdir) instanceof obsidian.TFolder) {
-                            this.app.vault.trash(this.app.vault.getAbstractFileByPath(rootdir), useSysTrash);
+                            void this.app.vault.trash(this.app.vault.getAbstractFileByPath(rootdir), useSysTrash);
                             this.Notify(translate("Attachment folder {p} was moved to trash can.", [rootdir]));
                         }
                     }
@@ -21257,9 +21292,9 @@ class LocalImagesPlugin extends obsidian.Plugin {
                         return;
                     }
                 }
-            }));
-            this.app.vault.on("rename", (file, oldPath) => __awaiter(this, void 0, void 0, function* () {
-                var _b, _c, _d, _e;
+            })));
+            this.registerEvent(this.app.vault.on("rename", (file, oldPath) => __awaiter(this, void 0, void 0, function* () {
+                var _b, _c, _d;
                 if (!file ||
                     !(file instanceof obsidian.TFile) ||
                     !this.ExemplaryOfMD(file.path) ||
@@ -21269,11 +21304,10 @@ class LocalImagesPlugin extends obsidian.Plugin {
                     this.settings.pathInTags != "onlyRelative") {
                     return;
                 }
-                let oldRootdir = this.settings.mediaRootDir;
-                if (path.basename(oldRootdir).includes("${notename}") &&
-                    !oldRootdir.includes("${date}")) {
-                    oldRootdir = oldRootdir.replace("${notename}", (_c = path.parse(oldPath)) === null || _c === void 0 ? void 0 : _c.name);
-                    let newRootDir = oldRootdir.replace((_d = path.parse(oldPath)) === null || _d === void 0 ? void 0 : _d.name, (_e = path.parse(file.path)) === null || _e === void 0 ? void 0 : _e.name);
+                const oldRootdir = attachmentDirForNote(this.settings.mediaRootDir, (_c = path.parse(oldPath)) === null || _c === void 0 ? void 0 : _c.name);
+                if (path.basename(this.settings.mediaRootDir).includes("${notename}") &&
+                    !this.settings.mediaRootDir.includes("${date}")) {
+                    const newRootDir = attachmentDirForNote(this.settings.mediaRootDir, (_d = path.parse(file.path)) === null || _d === void 0 ? void 0 : _d.name);
                     let newRootDir_ = newRootDir;
                     let oldRootdir_ = oldRootdir;
                     oldRootdir_ = pathJoin([path.dirname(oldPath) || "", oldRootdir]);
@@ -21291,22 +21325,27 @@ class LocalImagesPlugin extends obsidian.Plugin {
                         logError(e);
                         return;
                     }
-                    let content = yield this.app.vault.cachedRead(file);
-                    content = content
-                        .replaceAll("](" + encodeURI(oldRootdir), "](" + encodeURI(newRootDir))
-                        .replaceAll("[" + oldRootdir, "[" + newRootDir);
-                    this.app.vault.modify(file, content);
+                    try {
+                        const content = yield this.app.vault.read(file);
+                        const updatedContent = replaceAttachmentFolderInLinks(content, oldRootdir, newRootDir);
+                        if (updatedContent !== content) {
+                            yield this.app.vault.modify(file, updatedContent);
+                        }
+                    }
+                    catch (e) {
+                        displayError(e instanceof Error ? e : String(e), file);
+                    }
                 }
-            }));
+            })));
             // Some file has been modified
-            this.app.vault.on("modify", (file) => __awaiter(this, void 0, void 0, function* () {
-                var _f;
+            this.registerEvent(this.app.vault.on("modify", (file) => __awaiter(this, void 0, void 0, function* () {
+                var _e;
                 if (!this.newfMoveReq)
                     return;
                 logError("File modified: " + file.path, false);
                 if (!file ||
                     !(file instanceof obsidian.TFile) ||
-                    this.ThePathExcluded(String((_f = file.parent) === null || _f === void 0 ? void 0 : _f.path)) ||
+                    this.ThePathExcluded(String((_e = file.parent) === null || _e === void 0 ? void 0 : _e.path)) ||
                     !this.ExemplaryOfMD(file.path)) {
                     return;
                 }
@@ -21318,17 +21357,17 @@ class LocalImagesPlugin extends obsidian.Plugin {
                         this.setupNewMdFilesProcInterval();
                     }
                 }
+            })));
+            this.registerEvent(this.app.workspace.on("editor-paste", (evt, editor, info) => {
+                if (evt.defaultPrevented)
+                    return;
+                void this.onPasteFunc(evt, editor, info);
             }));
-            this.app.workspace.on("editor-paste", (evt, editor, info) => {
+            this.registerEvent(this.app.workspace.on("editor-drop", (evt, editor, info) => {
                 if (evt.defaultPrevented)
                     return;
-                this.onPasteFunc(evt, editor, info);
-            });
-            this.app.workspace.on("editor-drop", (evt, editor, info) => {
-                if (evt.defaultPrevented)
-                    return;
-                this.onPasteFunc(evt, editor, info);
-            });
+                void this.onPasteFunc(evt, editor, info);
+            }));
             this.setupQueueInterval();
             this.addSettingTab(new SettingTab(this.app, this));
         });
@@ -21436,7 +21475,7 @@ class LocalImagesPlugin extends obsidian.Plugin {
             try {
                 return decodeURI(value);
             }
-            catch (e2) {
+            catch (_e2) {
                 return value;
             }
         }
@@ -21559,6 +21598,23 @@ class LocalImagesPlugin extends obsidian.Plugin {
                     this.Notify(translate("Note was converted from HTML to Markdown."));
                     bodyPart = converted;
                 }
+            }
+            //extract inline SVG blocks and save as .svg files
+            const svgResult = extractSvgBlocks(bodyPart);
+            if (svgResult.svgs.length > 0) {
+                let svgText = svgResult.text;
+                for (let i = 0; i < svgResult.svgs.length; i++) {
+                    const svgContent = svgResult.svgs[i];
+                    const svgName = `svg_${Date.now()}_${i}.svg`;
+                    const mediaDir = yield getMDir(this.app, file, this.settings, defaultdir);
+                    const svgPath = pathJoin([mediaDir, svgName]);
+                    yield this.ensureFolderExists(mediaDir);
+                    yield this.app.vault.adapter.writeBinary(svgPath, new TextEncoder().encode(svgContent).buffer);
+                    svgText = svgText.replace(`\x00SVG_PLACEHOLDER_${i}\x00`, `![[${svgPath}]]`);
+                }
+                bodyPart = svgText;
+                content = fmPart + bodyPart;
+                yield this.app.vault.modify(file, content);
             }
             const source = this.noteSource(file, fmPart);
             const processor = imageTagProcessor(this, file, this.settings, defaultdir, source);
@@ -21748,30 +21804,42 @@ class LocalImagesPlugin extends obsidian.Plugin {
     }
     // ------------  Load / Save settings -----------------
     onunload() {
-        //remove ribbon icon
-        if (this.ribbonIconEl) {
-            this.ribbonIconEl.remove();
-            this.ribbonIconEl = null;
+        this.isLoaded = false;
+        // Official Plugin.removeCommand API (Obsidian 1.7.2+)
+        const cmdIds = [
+            "download-images", "download-images-def",
+            "set-title-as-name", "download-images-all",
+            "convert-selection-to-URI", "convert-selection-to-md",
+            "remove-orphans-from-obsidian-folder",
+            "remove-orphans-from-plugin-folder",
+        ];
+        for (const id of cmdIds) {
+            try {
+                this.removeCommand(id);
+            }
+            catch (_) { }
         }
-        //restore patched Menu prototype
-        if (this.origMenuShow) {
-            obsidian.Menu.prototype.showAtMouseEvent = this.origMenuShow;
-            this.origMenuShow = null;
+        try {
+            if (this.ribbonIconEl) {
+                this.ribbonIconEl.remove();
+                this.ribbonIconEl = null;
+            }
+            if (this.origMenuShow) {
+                obsidian.Menu.prototype.showAtMouseEvent = this.origMenuShow;
+                this.origMenuShow = null;
+            }
+            if (this.intervalId) {
+                window.clearInterval(this.intervalId);
+                this.intervalId = 0;
+            }
+            if (this.newfProcInt) {
+                window.clearInterval(this.newfProcInt);
+                this.newfProcInt = 0;
+            }
         }
-        //clear all timers
-        if (this.intervalId) {
-            window.clearInterval(this.intervalId);
-            this.intervalId = 0;
+        catch (e) {
+            // cleanup must not throw
         }
-        if (this.newfProcInt) {
-            window.clearInterval(this.newfProcInt);
-            this.newfProcInt = 0;
-        }
-        //remove workspace event listeners
-        this.app.workspace.off("editor-drop", null);
-        this.app.workspace.off("editor-paste", null);
-        this.app.workspace.off("file-menu", null);
-        //clear processing state
         this.noteModified = [];
         this.newfCreated = [];
         this.newfCreatedByDownloader = [];
